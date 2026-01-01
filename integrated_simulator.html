@@ -1,0 +1,206 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Integrated Smart Ship Simulator</title>
+    <style>
+        body { margin: 0; overflow: hidden; background-color: #00050a; font-family: 'Arial', sans-serif; }
+        #dashboard {
+            position: absolute;
+            bottom: 30px;
+            left: 50%;
+            transform: translateX(-50%);
+            display: flex;
+            gap: 20px;
+            background: rgba(0, 10, 20, 0.8);
+            padding: 20px;
+            border-radius: 15px;
+            border: 1px solid #00d2ff;
+            color: white;
+            pointer-events: none;
+        }
+        .node { text-align: center; width: 150px; }
+        .num { font-size: 24px; font-weight: bold; color: #00d2ff; display: block; margin-bottom: 5px; }
+        .label { font-size: 12px; color: #8899aa; text-transform: uppercase; }
+        #header {
+            position: absolute;
+            top: 20px;
+            width: 100%;
+            text-align: center;
+            color: white;
+            pointer-events: none;
+        }
+        h1 { margin: 0; font-size: 22px; letter-spacing: 4px; color: #00d2ff; text-shadow: 0 0 10px rgba(0,210,255,0.5); }
+    </style>
+    <script type="importmap">
+        {
+            "imports": {
+                "three": "https://unpkg.com/three@0.160.0/build/three.module.js",
+                "three/addons/": "https://unpkg.com/three@0.160.0/examples/jsm/"
+            }
+        }
+    </script>
+</head>
+<body>
+    <div id="header">
+        <h1>SMART SHIP TOTAL PLATFORM</h1>
+    </div>
+    
+    <div id="dashboard">
+        <div class="node"><span class="num">01</span><span class="label">On-board Ingestion</span></div>
+        <div class="node"><span class="num">02</span><span class="label">Satellite Link</span></div>
+        <div class="node"><span class="num">03</span><span class="label">MSA Processing</span></div>
+        <div class="node"><span class="num">04</span><span class="label">Data Lake persistence</span></div>
+    </div>
+
+    <script type="module">
+        import * as THREE from 'three';
+        import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+
+        // --- Core Variables ---
+        const scene = new THREE.Scene();
+        const camera = new THREE.PerspectiveCamera(45, window.innerWidth / window.innerHeight, 1, 2000);
+        const renderer = new THREE.WebGLRenderer({ antialias: true });
+        renderer.setSize(window.innerWidth, window.innerHeight);
+        renderer.setPixelRatio(window.devicePixelRatio);
+        document.body.appendChild(renderer.domElement);
+
+        const controls = new OrbitControls(camera, renderer.domElement);
+        camera.position.set(0, 150, 450);
+        controls.enableDamping = true;
+
+        // --- Lights ---
+        scene.add(new THREE.AmbientLight(0xffffff, 0.5));
+        const pointLight = new THREE.PointLight(0x00d2ff, 2, 1000);
+        pointLight.position.set(0, 200, 100);
+        scene.add(pointLight);
+
+        // --- Ground & Sea ---
+        const grid = new THREE.GridHelper(1200, 40, 0x003344, 0x001122);
+        scene.add(grid);
+
+        // --- Helpers ---
+        function createBox(w, h, d, color, opacity = 1) {
+            const mat = new THREE.MeshPhongMaterial({ color, transparent: opacity < 1, opacity });
+            return new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat);
+        }
+
+        // --- Stage 1: Ship ---
+        const ship = new THREE.Group();
+        const hull = createBox(60, 10, 25, 0x222222);
+        ship.add(hull);
+        const bridge = createBox(15, 15, 15, 0xdddddd);
+        bridge.position.set(-15, 12, 0);
+        ship.add(bridge);
+        ship.position.set(-200, 0, 0);
+        scene.add(ship);
+
+        // --- Stage 2: Satellite ---
+        const sat = new THREE.Group();
+        const satBody = new THREE.Mesh(new THREE.OctahedronGeometry(8), new THREE.MeshPhongMaterial({color: 0xffffff}));
+        sat.add(satBody);
+        const wing = createBox(50, 0.5, 12, 0x0044aa);
+        sat.add(wing);
+        sat.position.set(-70, 150, 0);
+        scene.add(sat);
+
+        // --- Stage 3: Platform Layers ---
+        const platform = new THREE.Group();
+        const layerColors = [0x002244, 0x004466, 0x006688, 0x0088aa];
+        const layerMeshes = [];
+        for(let i=0; i<4; i++) {
+            const layer = createBox(70, 2, 70, layerColors[i], 0.6);
+            layer.position.y = 20 + i * 25;
+            platform.add(layer);
+            layerMeshes.push(layer);
+        }
+        platform.position.set(70, 0, 0);
+        scene.add(platform);
+
+        // --- Stage 4: Data Lake ---
+        const lakeGroup = new THREE.Group();
+        const lakeBase = new THREE.Mesh(
+            new THREE.CylinderGeometry(50, 50, 10, 32),
+            new THREE.MeshPhongMaterial({ color: 0x00ffff, emissive: 0x002222, transparent: true, opacity: 0.5 })
+        );
+        lakeGroup.add(lakeBase);
+        lakeGroup.position.set(200, 0, 0);
+        scene.add(lakeGroup);
+
+        // --- Data Packet Logic ---
+        const packets = [];
+        function spawnPacket() {
+            const p = new THREE.Mesh(new THREE.SphereGeometry(2), new THREE.MeshBasicMaterial({color: 0x00ffff}));
+            p.userData = {
+                progress: 0,
+                path: [
+                    new THREE.Vector3(-200, 10, 0), // Ship
+                    new THREE.Vector3(-70, 150, 0), // Sat
+                    new THREE.Vector3(70, 100, 0),  // Platform Top
+                    new THREE.Vector3(70, 10, 0),   // Platform Bottom
+                    new THREE.Vector3(200, 10, 0)   // Lake
+                ]
+            };
+            scene.add(p);
+            packets.push(p);
+        }
+
+        // --- Main Loop ---
+        let lastSpawn = 0;
+        function animate(time) {
+            requestAnimationFrame(animate);
+
+            // Objects idle animation
+            ship.position.y = Math.sin(time * 0.002) * 2;
+            sat.rotation.y += 0.01;
+            sat.position.y = 150 + Math.sin(time * 0.001) * 10;
+
+            // Spawn packets
+            if(time - lastSpawn > 1500) {
+                spawnPacket();
+                lastSpawn = time;
+            }
+
+            // Move packets
+            for(let i = packets.length - 1; i >= 0; i--) {
+                const p = packets[i];
+                p.userData.progress += 0.005;
+                
+                const prog = p.userData.progress;
+                const path = p.userData.path;
+
+                if (prog < 0.25) {
+                    p.position.lerpVectors(path[0], path[1], prog / 0.25);
+                } else if (prog < 0.5) {
+                    p.position.lerpVectors(path[1], path[2], (prog - 0.25) / 0.25);
+                } else if (prog < 0.75) {
+                    p.position.lerpVectors(path[2], path[3], (prog - 0.5) / 0.25);
+                    // Layer highlight
+                    const layerIdx = 3 - Math.floor(((prog - 0.5) / 0.25) * 4);
+                    layerMeshes.forEach((m, idx) => m.material.emissive.setHex(idx === layerIdx ? 0x00ffff : 0x000000));
+                } else if (prog < 1.0) {
+                    p.position.lerpVectors(path[3], path[4], (prog - 0.75) / 0.25);
+                } else {
+                    scene.remove(p);
+                    packets.splice(i, 1);
+                    // Lake effect
+                    lakeBase.scale.set(1.05, 1.2, 1.05);
+                    setTimeout(() => lakeBase.scale.set(1, 1, 1), 100);
+                }
+            }
+
+            controls.update();
+            renderer.render(scene, camera);
+        }
+
+        window.addEventListener('resize', () => {
+            camera.aspect = window.innerWidth / window.innerHeight;
+            camera.updateProjectionMatrix();
+            renderer.setSize(window.innerWidth, window.innerHeight);
+        });
+
+        animate(0);
+    </script>
+</body>
+</html>

@@ -1,0 +1,7 @@
+로컬 n8n으로 
+매일 아침 9시에 날씨 정보를 가져와서 slack으로 메시지 보내는 ngrok config add-authtoken 37S3AJwMiB6dcxjDmyqJRnZUxSv_3674bK6pSzvFKzfC1Xmtb workflow를 직접 생성해줘.
+ngrok 시작
+ngrok config add-authtoken 37S3AJwMiB6dcxjDmyqJRnZUxSv_3674bK6pSzvFKzfC1Xmtb
+ngrok http 5678
+
+

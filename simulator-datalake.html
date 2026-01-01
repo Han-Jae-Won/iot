@@ -1,0 +1,605 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Data Lake 시뮬레이터</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: linear-gradient(135deg, #0a2828 0%, #1a3a3a 100%);
+            overflow: hidden;
+            color: white;
+        }
+        #container {
+            width: 100vw;
+            height: 100vh;
+            position: relative;
+        }
+        .nav-panel {
+            position: absolute;
+            top: 20px;
+            left: 20px;
+            background: rgba(255, 255, 255, 0.1);
+            backdrop-filter: blur(10px);
+            padding: 20px;
+            border-radius: 15px;
+            border: 1px solid rgba(255, 255, 255, 0.2);
+            z-index: 1000;
+        }
+        .nav-panel h2 {
+            font-size: 18px;
+            margin-bottom: 15px;
+            color: #00ffcc;
+        }
+        .nav-link {
+            display: block;
+            padding: 10px 15px;
+            margin: 5px 0;
+            background: rgba(0, 255, 204, 0.2);
+            border: 1px solid rgba(0, 255, 204, 0.4);
+            border-radius: 8px;
+            color: white;
+            text-decoration: none;
+            transition: all 0.3s;
+            font-size: 14px;
+        }
+        .nav-link:hover {
+            background: rgba(0, 255, 204, 0.4);
+            transform: translateX(5px);
+        }
+        .nav-link.active {
+            background: rgba(0, 255, 204, 0.6);
+            border-color: #00ffcc;
+        }
+        .info-panel {
+            position: absolute;
+            top: 20px;
+            right: 20px;
+            background: rgba(0, 0, 0, 0.8);
+            backdrop-filter: blur(10px);
+            padding: 25px;
+            border-radius: 15px;
+            border: 2px solid rgba(0, 255, 204, 0.5);
+            z-index: 1000;
+            min-width: 380px;
+        }
+        .info-panel h2 {
+            color: #00ffcc;
+            font-size: 20px;
+            margin-bottom: 15px;
+            border-bottom: 1px solid rgba(0, 255, 204, 0.3);
+            padding-bottom: 10px;
+        }
+        .data-categories {
+            margin-top: 15px;
+        }
+        .category-item {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 12px;
+            margin: 8px 0;
+            background: rgba(0, 255, 204, 0.1);
+            border-radius: 8px;
+            border-left: 3px solid;
+        }
+        .category-item:nth-child(1) { border-left-color: #ff6b6b; }
+        .category-item:nth-child(2) { border-left-color: #4ecdc4; }
+        .category-item:nth-child(3) { border-left-color: #45b7d1; }
+        .category-item:nth-child(4) { border-left-color: #96ceb4; }
+        .category-item:nth-child(5) { border-left-color: #ffeaa7; }
+        .category-name {
+            font-weight: bold;
+            color: #00ffcc;
+        }
+        .category-count {
+            font-size: 18px;
+            font-weight: bold;
+            color: rgba(255, 255, 255, 0.9);
+        }
+        .storage-info {
+            margin-top: 20px;
+            padding: 15px;
+            background: rgba(0, 255, 204, 0.15);
+            border-radius: 8px;
+        }
+        .storage-row {
+            display: flex;
+            justify-content: space-between;
+            margin: 8px 0;
+        }
+        .storage-label {
+            color: rgba(255, 255, 255, 0.7);
+        }
+        .storage-value {
+            color: #00ffcc;
+            font-weight: bold;
+        }
+        .progress-bar {
+            width: 100%;
+            height: 8px;
+            background: rgba(0, 0, 0, 0.5);
+            border-radius: 4px;
+            margin-top: 10px;
+            overflow: hidden;
+        }
+        .progress-fill {
+            height: 100%;
+            background: linear-gradient(90deg, #00ffcc, #00ff88);
+            width: 0%;
+            transition: width 0.5s;
+        }
+        .features-panel {
+            position: absolute;
+            bottom: 20px;
+            left: 20px;
+            right: 20px;
+            background: rgba(0, 0, 0, 0.8);
+            padding: 20px;
+            border-radius: 15px;
+            border: 1px solid rgba(0, 255, 204, 0.3);
+            z-index: 1000;
+        }
+        .features-grid {
+            display: grid;
+            grid-template-columns: repeat(4, 1fr);
+            gap: 15px;
+        }
+        .feature-box {
+            text-align: center;
+            padding: 15px;
+            background: rgba(0, 255, 204, 0.1);
+            border-radius: 8px;
+            border: 1px solid rgba(0, 255, 204, 0.3);
+        }
+        .feature-icon {
+            font-size: 28px;
+            margin-bottom: 8px;
+        }
+        .feature-label {
+            font-size: 13px;
+            color: #00ffcc;
+            font-weight: bold;
+        }
+        .feature-desc {
+            font-size: 11px;
+            color: rgba(255, 255, 255, 0.6);
+            margin-top: 5px;
+        }
+    </style>
+</head>
+<body>
+    <div id="container"></div>
+
+    <div class="nav-panel">
+        <h2>시뮬레이터 네비게이션</h2>
+        <a href="simulator-integrated.html" class="nav-link">통합 흐름도</a>
+        <a href="simulator-onboard.html" class="nav-link">1. On-board 센서</a>
+        <a href="simulator-edge.html" class="nav-link">2. Edge Processing</a>
+        <a href="simulator-onshore.html" class="nav-link">3. On-shore 플랫폼</a>
+        <a href="simulator-datalake.html" class="nav-link active">4. Data Lake</a>
+    </div>
+
+    <div class="info-panel">
+        <h2>Data Lake 저장소</h2>
+        <div class="data-categories">
+            <div class="category-item">
+                <span class="category-name">센서 데이터</span>
+                <span class="category-count" id="sensor-count">0</span>
+            </div>
+            <div class="category-item">
+                <span class="category-name">운항 데이터</span>
+                <span class="category-count" id="navigation-count">0</span>
+            </div>
+            <div class="category-item">
+                <span class="category-name">환경 데이터</span>
+                <span class="category-count" id="environment-count">0</span>
+            </div>
+            <div class="category-item">
+                <span class="category-name">분석 데이터</span>
+                <span class="category-count" id="analytics-count">0</span>
+            </div>
+            <div class="category-item">
+                <span class="category-name">로그 데이터</span>
+                <span class="category-count" id="log-count">0</span>
+            </div>
+        </div>
+        <div class="storage-info">
+            <div class="storage-row">
+                <span class="storage-label">총 저장량:</span>
+                <span class="storage-value" id="total-storage">0 GB</span>
+            </div>
+            <div class="storage-row">
+                <span class="storage-label">초당 유입:</span>
+                <span class="storage-value" id="ingest-rate">0 MB/s</span>
+            </div>
+            <div class="storage-row">
+                <span class="storage-label">용량 사용률:</span>
+                <span class="storage-value" id="usage-percent">0%</span>
+            </div>
+            <div class="progress-bar">
+                <div class="progress-fill" id="progress-bar"></div>
+            </div>
+        </div>
+    </div>
+
+    <div class="features-panel">
+        <div class="features-grid">
+            <div class="feature-box">
+                <div class="feature-icon">💾</div>
+                <div class="feature-label">대용량 저장</div>
+                <div class="feature-desc">페타바이트급 확장성</div>
+            </div>
+            <div class="feature-box">
+                <div class="feature-icon">🔍</div>
+                <div class="feature-label">실시간 분석</div>
+                <div class="feature-desc">SQL 쿼리 지원</div>
+            </div>
+            <div class="feature-box">
+                <div class="feature-icon">🤖</div>
+                <div class="feature-label">AI/ML 연계</div>
+                <div class="feature-desc">머신러닝 파이프라인</div>
+            </div>
+            <div class="feature-box">
+                <div class="feature-icon">🔐</div>
+                <div class="feature-label">보안 저장</div>
+                <div class="feature-desc">암호화 & 접근제어</div>
+            </div>
+        </div>
+    </div>
+
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+    <script>
+        let scene, camera, renderer;
+        let dataLake, storedParticles = [];
+        let incomingData = [];
+        let stats = {
+            sensor: 0,
+            navigation: 0,
+            environment: 0,
+            analytics: 0,
+            log: 0,
+            totalGB: 0,
+            ingestRate: 0
+        };
+        let lastRateUpdate = Date.now();
+        let rateCounter = 0;
+
+        const dataColors = [
+            0xff6b6b, // Sensor
+            0x4ecdc4, // Navigation
+            0x45b7d1, // Environment
+            0x96ceb4, // Analytics
+            0xffeaa7  // Log
+        ];
+
+        function init() {
+            scene = new THREE.Scene();
+            scene.fog = new THREE.FogExp2(0x0a2828, 0.002);
+
+            camera = new THREE.PerspectiveCamera(60, window.innerWidth / window.innerHeight, 0.1, 1000);
+            camera.position.set(0, 20, 40);
+            camera.lookAt(0, 0, 0);
+
+            renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
+            renderer.setSize(window.innerWidth, window.innerHeight);
+            renderer.setClearColor(0x0a2828);
+            document.getElementById('container').appendChild(renderer.domElement);
+
+            // Lighting
+            const ambientLight = new THREE.AmbientLight(0x404040, 0.6);
+            scene.add(ambientLight);
+
+            const pointLight1 = new THREE.PointLight(0x00ffcc, 1.5, 50);
+            pointLight1.position.set(0, 20, 0);
+            scene.add(pointLight1);
+
+            const pointLight2 = new THREE.PointLight(0x00ff88, 1, 40);
+            pointLight2.position.set(15, 10, 15);
+            scene.add(pointLight2);
+
+            // Create data lake
+            createDataLake();
+
+            // Create data streams
+            createDataStreams();
+
+            // Create background
+            createEnvironment();
+
+            window.addEventListener('resize', onWindowResize, false);
+
+            animate();
+        }
+
+        function createDataLake() {
+            const lakeGroup = new THREE.Group();
+
+            // Main container (cylinder)
+            const containerGeometry = new THREE.CylinderGeometry(12, 12, 15, 64);
+            const containerMaterial = new THREE.MeshPhongMaterial({
+                color: 0x0088cc,
+                transparent: true,
+                opacity: 0.25,
+                emissive: 0x0044aa,
+                emissiveIntensity: 0.4,
+                shininess: 100,
+                side: THREE.DoubleSide
+            });
+            const container = new THREE.Mesh(containerGeometry, containerMaterial);
+            lakeGroup.add(container);
+
+            // Container rim glow
+            const rimGeometry = new THREE.TorusGeometry(12, 0.3, 16, 100);
+            const rimMaterial = new THREE.MeshBasicMaterial({
+                color: 0x00ffcc,
+                emissive: 0x00ffcc,
+                emissiveIntensity: 1
+            });
+            const rimTop = new THREE.Mesh(rimGeometry, rimMaterial);
+            rimTop.position.y = 7.5;
+            rimTop.rotation.x = Math.PI / 2;
+            lakeGroup.add(rimTop);
+
+            const rimBottom = new THREE.Mesh(rimGeometry, rimMaterial);
+            rimBottom.position.y = -7.5;
+            rimBottom.rotation.x = Math.PI / 2;
+            lakeGroup.add(rimBottom);
+
+            // Grid structure inside
+            for (let i = 0; i < 6; i++) {
+                const gridGeometry = new THREE.TorusGeometry(10 - i * 1.5, 0.05, 8, 100);
+                const gridMaterial = new THREE.MeshBasicMaterial({
+                    color: 0x00ffcc,
+                    transparent: true,
+                    opacity: 0.3
+                });
+                const grid = new THREE.Mesh(gridGeometry, gridMaterial);
+                grid.position.y = -6 + i * 2.5;
+                grid.rotation.x = Math.PI / 2;
+                lakeGroup.add(grid);
+            }
+
+            // Vertical pillars
+            for (let i = 0; i < 8; i++) {
+                const angle = (i / 8) * Math.PI * 2;
+                const radius = 11;
+                const pillarGeometry = new THREE.CylinderGeometry(0.2, 0.2, 15, 16);
+                const pillarMaterial = new THREE.MeshPhongMaterial({
+                    color: 0x00ffcc,
+                    emissive: 0x00ffcc,
+                    emissiveIntensity: 0.3,
+                    transparent: true,
+                    opacity: 0.5
+                });
+                const pillar = new THREE.Mesh(pillarGeometry, pillarMaterial);
+                pillar.position.set(
+                    Math.cos(angle) * radius,
+                    0,
+                    Math.sin(angle) * radius
+                );
+                lakeGroup.add(pillar);
+            }
+
+            scene.add(lakeGroup);
+            dataLake = lakeGroup;
+        }
+
+        function createDataStreams() {
+            // Create 5 data stream sources around the lake
+            for (let i = 0; i < 5; i++) {
+                const angle = (i / 5) * Math.PI * 2;
+                const radius = 20;
+
+                const sourceGeometry = new THREE.SphereGeometry(1, 32, 32);
+                const sourceMaterial = new THREE.MeshPhongMaterial({
+                    color: dataColors[i],
+                    emissive: dataColors[i],
+                    emissiveIntensity: 0.8,
+                    transparent: true,
+                    opacity: 0.8
+                });
+                const source = new THREE.Mesh(sourceGeometry, sourceMaterial);
+                source.position.set(
+                    Math.cos(angle) * radius,
+                    15,
+                    Math.sin(angle) * radius
+                );
+                scene.add(source);
+
+                // Add glow ring
+                const glowGeometry = new THREE.RingGeometry(1.5, 2, 32);
+                const glowMaterial = new THREE.MeshBasicMaterial({
+                    color: dataColors[i],
+                    transparent: true,
+                    opacity: 0.5,
+                    side: THREE.DoubleSide
+                });
+                const glow = new THREE.Mesh(glowGeometry, glowMaterial);
+                source.add(glow);
+            }
+        }
+
+        function createEnvironment() {
+            // Stars
+            const starsGeometry = new THREE.BufferGeometry();
+            const starsMaterial = new THREE.PointsMaterial({
+                color: 0xffffff,
+                size: 0.5,
+                transparent: true,
+                opacity: 0.8
+            });
+
+            const starsVertices = [];
+            for (let i = 0; i < 1500; i++) {
+                const x = (Math.random() - 0.5) * 200;
+                const y = (Math.random() - 0.5) * 200;
+                const z = (Math.random() - 0.5) * 200;
+                starsVertices.push(x, y, z);
+            }
+
+            starsGeometry.setAttribute('position', new THREE.Float32BufferAttribute(starsVertices, 3));
+            const stars = new THREE.Points(starsGeometry, starsMaterial);
+            scene.add(stars);
+
+            // Ground grid
+            const gridHelper = new THREE.GridHelper(100, 50, 0x00ffcc, 0x004466);
+            gridHelper.position.y = -10;
+            scene.add(gridHelper);
+        }
+
+        function emitIncomingData() {
+            const type = Math.floor(Math.random() * 5);
+            const angle = (type / 5) * Math.PI * 2;
+            const radius = 20;
+
+            const particleGeometry = new THREE.SphereGeometry(0.3, 16, 16);
+            const particleMaterial = new THREE.MeshPhongMaterial({
+                color: dataColors[type],
+                emissive: dataColors[type],
+                emissiveIntensity: 0.8,
+                transparent: true,
+                opacity: 1
+            });
+            const particle = new THREE.Mesh(particleGeometry, particleMaterial);
+
+            particle.position.set(
+                Math.cos(angle) * radius,
+                15,
+                Math.sin(angle) * radius
+            );
+
+            scene.add(particle);
+
+            incomingData.push({
+                mesh: particle,
+                type: type,
+                progress: 0,
+                targetAngle: Math.random() * Math.PI * 2,
+                targetRadius: Math.random() * 10,
+                targetY: -7 + Math.random() * 14
+            });
+        }
+
+        function updateIncomingData() {
+            for (let i = incomingData.length - 1; i >= 0; i--) {
+                const data = incomingData[i];
+                data.progress += 0.02;
+
+                // Spiral into lake
+                const currentRadius = 20 - (20 - data.targetRadius) * data.progress;
+                const currentAngle = data.targetAngle + (1 - data.progress) * Math.PI * 4;
+                const currentY = 15 - (15 - data.targetY) * data.progress;
+
+                data.mesh.position.set(
+                    Math.cos(currentAngle) * currentRadius,
+                    currentY,
+                    Math.sin(currentAngle) * currentRadius
+                );
+
+                // Rotation
+                data.mesh.rotation.x += 0.1;
+                data.mesh.rotation.y += 0.15;
+
+                // Scale down as it enters
+                const scale = 1 - data.progress * 0.5;
+                data.mesh.scale.setScalar(scale);
+
+                if (data.progress >= 1) {
+                    // Store in lake
+                    data.mesh.material.opacity = 0.6;
+                    storedParticles.push(data.mesh);
+
+                    // Update stats
+                    const types = ['sensor', 'navigation', 'environment', 'analytics', 'log'];
+                    stats[types[data.type]]++;
+                    stats.totalGB += 0.1;
+                    rateCounter++;
+
+                    incomingData.splice(i, 1);
+                }
+            }
+        }
+
+        function updateStoredParticles() {
+            storedParticles.forEach((particle, index) => {
+                // Gentle floating animation
+                particle.position.y += Math.sin(Date.now() * 0.001 + index) * 0.01;
+                particle.rotation.y += 0.005;
+            });
+        }
+
+        function updateStats() {
+            const now = Date.now();
+            if (now - lastRateUpdate >= 1000) {
+                stats.ingestRate = rateCounter * 0.1; // 0.1 MB per data point
+                document.getElementById('ingest-rate').textContent = stats.ingestRate.toFixed(1) + ' MB/s';
+                rateCounter = 0;
+                lastRateUpdate = now;
+            }
+
+            document.getElementById('sensor-count').textContent = stats.sensor;
+            document.getElementById('navigation-count').textContent = stats.navigation;
+            document.getElementById('environment-count').textContent = stats.environment;
+            document.getElementById('analytics-count').textContent = stats.analytics;
+            document.getElementById('log-count').textContent = stats.log;
+            document.getElementById('total-storage').textContent = stats.totalGB.toFixed(2) + ' GB';
+
+            const usagePercent = Math.min((stats.totalGB / 1000) * 100, 100);
+            document.getElementById('usage-percent').textContent = usagePercent.toFixed(1) + '%';
+            document.getElementById('progress-bar').style.width = usagePercent + '%';
+        }
+
+        function animate() {
+            requestAnimationFrame(animate);
+
+            const time = Date.now() * 0.001;
+
+            // Emit new data
+            if (Math.random() < 0.15) {
+                emitIncomingData();
+            }
+
+            // Rotate data lake
+            if (dataLake) {
+                dataLake.rotation.y += 0.003;
+
+                // Pulse effect on rims
+                const pulse = Math.sin(time * 2) * 0.5 + 0.5;
+                dataLake.children.forEach((child, index) => {
+                    if (child.geometry && child.geometry.type === 'TorusGeometry') {
+                        child.material.emissiveIntensity = 0.5 + pulse * 0.5;
+                    }
+                });
+            }
+
+            // Update data
+            updateIncomingData();
+            updateStoredParticles();
+            updateStats();
+
+            // Camera movement
+            camera.position.x = Math.sin(time * 0.1) * 5;
+            camera.position.y = 20 + Math.sin(time * 0.15) * 5;
+            camera.position.z = 40 + Math.cos(time * 0.1) * 5;
+            camera.lookAt(0, 0, 0);
+
+            renderer.render(scene, camera);
+        }
+
+        function onWindowResize() {
+            camera.aspect = window.innerWidth / window.innerHeight;
+            camera.updateProjectionMatrix();
+            renderer.setSize(window.innerWidth, window.innerHeight);
+        }
+
+        init();
+    </script>
+</body>
+</html>

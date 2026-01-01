@@ -1,0 +1,232 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Smart Ship Platform Simulator (REQ)</title>
+    <style>
+        body { margin: 0; overflow: hidden; font-family: 'Segoe UI', sans-serif; background-color: #000; }
+        #info {
+            position: absolute;
+            top: 20px;
+            left: 20px;
+            color: #eee;
+            background: rgba(10, 10, 30, 0.85);
+            padding: 20px;
+            border-radius: 8px;
+            border-left: 4px solid #00d2ff;
+            pointer-events: none;
+            width: 300px;
+        }
+        h2 { margin: 0 0 10px 0; font-size: 18px; color: #00d2ff; }
+        .log-item { font-size: 13px; margin: 5px 0; color: #777; transition: color 0.3s; }
+        .log-item.active { color: #fff; font-weight: bold; text-shadow: 0 0 5px #fff; }
+        #counter-box { margin-top: 15px; padding-top: 10px; border-top: 1px solid #444; font-size: 14px; }
+        #packet-count { color: #00ff00; font-size: 20px; font-weight: bold; float: right; }
+    </style>
+    <!-- Three.js Import -->
+    <script type="importmap">
+        {
+            "imports": {
+                "three": "https://unpkg.com/three@0.160.0/build/three.module.js",
+                "three/addons/": "https://unpkg.com/three@0.160.0/examples/jsm/"
+            }
+        }
+    </script>
+</head>
+<body>
+    <div id="info">
+        <h2>REQ Analysis Simulator</h2>
+        <div id="log-collect" class="log-item">1. [On-board] 센서 데이터 수집</div>
+        <div id="log-transmit" class="log-item">2. [Network] 위성 통신 전송</div>
+        <div id="log-store" class="log-item">3. [On-shore] 데이터 레이크 적재</div>
+        <div id="counter-box">
+            Total Packets: <span id="packet-count">0</span>
+        </div>
+    </div>
+
+    <script type="module">
+        import * as THREE from 'three';
+        import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+
+        // --- Scene & Camera ---
+        const scene = new THREE.Scene();
+        scene.background = new THREE.Color(0x050510);
+        scene.fog = new THREE.FogExp2(0x050510, 0.0025);
+
+        const camera = new THREE.PerspectiveCamera(50, window.innerWidth / window.innerHeight, 1, 2000);
+        camera.position.set(0, 150, 300);
+
+        const renderer = new THREE.WebGLRenderer({ antialias: true });
+        renderer.setSize(window.innerWidth, window.innerHeight);
+        renderer.shadowMap.enabled = true;
+        document.body.appendChild(renderer.domElement);
+
+        const controls = new OrbitControls(camera, renderer.domElement);
+        controls.enableDamping = true;
+        controls.autoRotate = true;
+        controls.autoRotateSpeed = 0.5;
+
+        // --- Lights ---
+        const ambientLight = new THREE.AmbientLight(0x404040, 1.5);
+        scene.add(ambientLight);
+
+        const dirLight = new THREE.DirectionalLight(0xffffff, 2);
+        dirLight.position.set(-100, 200, 100);
+        dirLight.castShadow = true;
+        scene.add(dirLight);
+
+        // --- Objects ---
+
+        // 1. Sea
+        const seaGeom = new THREE.PlaneGeometry(2000, 2000);
+        const seaMat = new THREE.MeshPhongMaterial({ color: 0x001133, shininess: 80, transparent: true, opacity: 0.8 });
+        const sea = new THREE.Mesh(seaGeom, seaMat);
+        sea.rotation.x = -Math.PI / 2;
+        sea.receiveShadow = true;
+        scene.add(sea);
+
+        // 2. Ship (On-board)
+        const shipGroup = new THREE.Group();
+        
+        const hullBody = new THREE.Mesh(new THREE.BoxGeometry(60, 15, 25), new THREE.MeshLambertMaterial({ color: 0xaa3333 }));
+        hullBody.position.y = 7.5;
+        hullBody.castShadow = true;
+        shipGroup.add(hullBody);
+
+        const bridge = new THREE.Mesh(new THREE.BoxGeometry(15, 20, 20), new THREE.MeshLambertMaterial({ color: 0xdddddd }));
+        bridge.position.set(-20, 20, 0);
+        bridge.castShadow = true;
+        shipGroup.add(bridge);
+
+        const containerColors = [0xff0000, 0x00ff00, 0x0000ff, 0xffff00];
+        for(let i=0; i<6; i++) {
+            const c = new THREE.Mesh(new THREE.BoxGeometry(10, 10, 10), new THREE.MeshLambertMaterial({ color: containerColors[i%4] }));
+            c.position.set(5 + (i%3)*12, 18, (i<3?-5:5));
+            c.castShadow = true;
+            shipGroup.add(c);
+        }
+        
+        shipGroup.position.set(-120, 0, 50);
+        scene.add(shipGroup);
+
+        // 3. Satellite
+        const satGroup = new THREE.Group();
+        const satBody = new THREE.Mesh(new THREE.BoxGeometry(10, 10, 10), new THREE.MeshPhongMaterial({ color: 0xcccccc }));
+        satGroup.add(satBody);
+        const panel = new THREE.Mesh(new THREE.BoxGeometry(40, 1, 8), new THREE.MeshPhongMaterial({ color: 0x3366cc, emissive: 0x112244 }));
+        satGroup.add(panel);
+        satGroup.position.set(0, 150, 0);
+        scene.add(satGroup);
+
+        // 4. On-shore (Data Center)
+        const landGroup = new THREE.Group();
+        const island = new THREE.Mesh(new THREE.CylinderGeometry(50, 60, 10, 6), new THREE.MeshLambertMaterial({ color: 0x225522 }));
+        island.position.y = -2;
+        island.receiveShadow = true;
+        landGroup.add(island);
+
+        const dcBuilding = new THREE.Mesh(new THREE.BoxGeometry(30, 60, 30), new THREE.MeshPhongMaterial({ color: 0x222222, specular: 0x111111 }));
+        dcBuilding.position.y = 30;
+        dcBuilding.castShadow = true;
+        landGroup.add(dcBuilding);
+
+        // Server lights
+        for(let i=0; i<5; i++) {
+            const lightStrip = new THREE.Mesh(new THREE.BoxGeometry(20, 2, 31), new THREE.MeshBasicMaterial({ color: 0x00ffff }));
+            lightStrip.position.y = 10 + i * 10;
+            landGroup.add(lightStrip);
+        }
+
+        landGroup.position.set(120, 0, -50);
+        scene.add(landGroup);
+
+        // --- Logic ---
+        const packets = [];
+        let packetCount = 0;
+        let lastSpawnTime = 0;
+
+        const uiCollect = document.getElementById('log-collect');
+        const uiTransmit = document.getElementById('log-transmit');
+        const uiStore = document.getElementById('log-store');
+        const uiCounter = document.getElementById('packet-count');
+
+        function createPacket() {
+            const p = new THREE.Mesh(
+                new THREE.SphereGeometry(2, 8, 8),
+                new THREE.MeshBasicMaterial({ color: 0x00ffff })
+            );
+            p.userData = { 
+                step: 0, 
+                t: 0,
+                start: shipGroup.position.clone().add(new THREE.Vector3(0, 20, 0)),
+                mid: satGroup.position.clone(),
+                end: landGroup.position.clone().add(new THREE.Vector3(0, 50, 0))
+            };
+            scene.add(p);
+            packets.push(p);
+
+            // UI Feedback
+            uiCollect.classList.add('active');
+            setTimeout(() => uiCollect.classList.remove('active'), 500);
+        }
+
+        function animate(time) {
+            requestAnimationFrame(animate);
+            
+            // 1. Environment Animation
+            const t = time * 0.001;
+            shipGroup.position.y = Math.sin(t) * 2;
+            shipGroup.rotation.z = Math.sin(t * 0.5) * 0.05;
+            satGroup.rotation.y = t * 0.5;
+            satGroup.position.y = 150 + Math.sin(t * 0.8) * 5;
+
+            // 2. Packet Spawn
+            if (t - lastSpawnTime > 2) {
+                createPacket();
+                lastSpawnTime = t;
+            }
+
+            // 3. Packet Movement
+            for (let i = packets.length - 1; i >= 0; i--) {
+                const p = packets[i];
+                p.userData.t += 0.015;
+
+                if (p.userData.step === 0) {
+                    // Ship -> Sat
+                    p.position.lerpVectors(p.userData.start, p.userData.mid, p.userData.t);
+                    if (p.userData.t >= 1) {
+                        p.userData.step = 1;
+                        p.userData.t = 0;
+                        uiTransmit.classList.add('active');
+                        setTimeout(() => uiTransmit.classList.remove('active'), 500);
+                    }
+                } else if (p.userData.step === 1) {
+                    // Sat -> Land
+                    p.position.lerpVectors(p.userData.mid, p.userData.end, p.userData.t);
+                    if (p.userData.t >= 1) {
+                        scene.remove(p);
+                        packets.splice(i, 1);
+                        packetCount++;
+                        uiCounter.innerText = packetCount;
+                        uiStore.classList.add('active');
+                        setTimeout(() => uiStore.classList.remove('active'), 500);
+                    }
+                }
+            }
+
+            controls.update();
+            renderer.render(scene, camera);
+        }
+
+        // Resize handler
+        window.addEventListener('resize', () => {
+            camera.aspect = window.innerWidth / window.innerHeight;
+            camera.updateProjectionMatrix();
+            renderer.setSize(window.innerWidth, window.innerHeight);
+        });
+
+        animate(0);
+    </script>
+</body>
+</html>

@@ -1,0 +1,608 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Edge Processing 시뮬레이터</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: linear-gradient(135deg, #1a0a28 0%, #2a1a3a 100%);
+            overflow: hidden;
+            color: white;
+        }
+        #container {
+            width: 100vw;
+            height: 100vh;
+            position: relative;
+        }
+        .nav-panel {
+            position: absolute;
+            top: 20px;
+            left: 20px;
+            background: rgba(255, 255, 255, 0.1);
+            backdrop-filter: blur(10px);
+            padding: 20px;
+            border-radius: 15px;
+            border: 1px solid rgba(255, 255, 255, 0.2);
+            z-index: 1000;
+        }
+        .nav-panel h2 {
+            font-size: 18px;
+            margin-bottom: 15px;
+            color: #ff6ec7;
+        }
+        .nav-link {
+            display: block;
+            padding: 10px 15px;
+            margin: 5px 0;
+            background: rgba(255, 110, 199, 0.2);
+            border: 1px solid rgba(255, 110, 199, 0.4);
+            border-radius: 8px;
+            color: white;
+            text-decoration: none;
+            transition: all 0.3s;
+            font-size: 14px;
+        }
+        .nav-link:hover {
+            background: rgba(255, 110, 199, 0.4);
+            transform: translateX(5px);
+        }
+        .nav-link.active {
+            background: rgba(255, 110, 199, 0.6);
+            border-color: #ff6ec7;
+        }
+        .info-panel {
+            position: absolute;
+            top: 20px;
+            right: 20px;
+            background: rgba(0, 0, 0, 0.8);
+            backdrop-filter: blur(10px);
+            padding: 25px;
+            border-radius: 15px;
+            border: 2px solid rgba(255, 110, 199, 0.5);
+            z-index: 1000;
+            min-width: 400px;
+        }
+        .info-panel h2 {
+            color: #ff6ec7;
+            font-size: 20px;
+            margin-bottom: 15px;
+            border-bottom: 1px solid rgba(255, 110, 199, 0.3);
+            padding-bottom: 10px;
+        }
+        .process-flow {
+            margin-top: 15px;
+        }
+        .process-step {
+            padding: 12px;
+            margin: 10px 0;
+            background: rgba(255, 110, 199, 0.1);
+            border-radius: 8px;
+            border-left: 3px solid #ff6ec7;
+        }
+        .step-title {
+            font-weight: bold;
+            color: #ff6ec7;
+            margin-bottom: 5px;
+        }
+        .step-desc {
+            font-size: 13px;
+            color: rgba(255, 255, 255, 0.7);
+            line-height: 1.5;
+        }
+        .stats-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 15px;
+            margin-top: 15px;
+        }
+        .stat-box {
+            background: rgba(255, 110, 199, 0.15);
+            padding: 15px;
+            border-radius: 8px;
+            text-align: center;
+        }
+        .stat-label {
+            font-size: 12px;
+            color: rgba(255, 255, 255, 0.6);
+            margin-bottom: 5px;
+        }
+        .stat-value {
+            font-size: 24px;
+            color: #ff6ec7;
+            font-weight: bold;
+        }
+        .processing-panel {
+            position: absolute;
+            bottom: 20px;
+            left: 20px;
+            right: 20px;
+            background: rgba(0, 0, 0, 0.8);
+            padding: 20px;
+            border-radius: 15px;
+            border: 1px solid rgba(255, 110, 199, 0.3);
+            z-index: 1000;
+        }
+        .processing-stages {
+            display: flex;
+            justify-content: space-around;
+            align-items: center;
+        }
+        .stage {
+            text-align: center;
+            flex: 1;
+        }
+        .stage-icon {
+            width: 60px;
+            height: 60px;
+            margin: 0 auto 10px;
+            border-radius: 50%;
+            background: rgba(255, 110, 199, 0.2);
+            border: 2px solid #ff6ec7;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 24px;
+        }
+        .stage-label {
+            color: #ff6ec7;
+            font-size: 14px;
+            font-weight: bold;
+        }
+        .arrow-right {
+            color: #ff6ec7;
+            font-size: 30px;
+        }
+    </style>
+</head>
+<body>
+    <div id="container"></div>
+
+    <div class="nav-panel">
+        <h2>시뮬레이터 네비게이션</h2>
+        <a href="simulator-integrated.html" class="nav-link">통합 흐름도</a>
+        <a href="simulator-onboard.html" class="nav-link">1. On-board 센서</a>
+        <a href="simulator-edge.html" class="nav-link active">2. Edge Processing</a>
+        <a href="simulator-onshore.html" class="nav-link">3. On-shore 플랫폼</a>
+        <a href="simulator-datalake.html" class="nav-link">4. Data Lake</a>
+    </div>
+
+    <div class="info-panel">
+        <h2>Edge Processing</h2>
+        <div class="process-flow">
+            <div class="process-step">
+                <div class="step-title">① 데이터 수집</div>
+                <div class="step-desc">센서로부터 원시 데이터 수집</div>
+            </div>
+            <div class="process-step">
+                <div class="step-title">② 전처리</div>
+                <div class="step-desc">노이즈 제거 및 데이터 정규화</div>
+            </div>
+            <div class="process-step">
+                <div class="step-title">③ 압축</div>
+                <div class="step-desc">전송 효율을 위한 데이터 압축</div>
+            </div>
+            <div class="process-step">
+                <div class="step-title">④ 패킷 생성</div>
+                <div class="step-desc">전송용 데이터 패킷 구성</div>
+            </div>
+            <div class="process-step">
+                <div class="step-title">⑤ 위성 전송</div>
+                <div class="step-desc">위성 통신을 통한 육상 전송</div>
+            </div>
+        </div>
+        <div class="stats-grid">
+            <div class="stat-box">
+                <div class="stat-label">처리된 데이터</div>
+                <div class="stat-value" id="processed">0</div>
+            </div>
+            <div class="stat-box">
+                <div class="stat-label">전송 패킷</div>
+                <div class="stat-value" id="transmitted">0</div>
+            </div>
+            <div class="stat-box">
+                <div class="stat-label">압축률</div>
+                <div class="stat-value" id="compression">65%</div>
+            </div>
+            <div class="stat-box">
+                <div class="stat-label">전송 속도</div>
+                <div class="stat-value" id="speed">0/s</div>
+            </div>
+        </div>
+    </div>
+
+    <div class="processing-panel">
+        <div class="processing-stages">
+            <div class="stage">
+                <div class="stage-icon">📡</div>
+                <div class="stage-label">수집</div>
+            </div>
+            <div class="arrow-right">→</div>
+            <div class="stage">
+                <div class="stage-icon">⚙️</div>
+                <div class="stage-label">전처리</div>
+            </div>
+            <div class="arrow-right">→</div>
+            <div class="stage">
+                <div class="stage-icon">🗜️</div>
+                <div class="stage-label">압축</div>
+            </div>
+            <div class="arrow-right">→</div>
+            <div class="stage">
+                <div class="stage-icon">📦</div>
+                <div class="stage-label">패킷화</div>
+            </div>
+            <div class="arrow-right">→</div>
+            <div class="stage">
+                <div class="stage-icon">🛰️</div>
+                <div class="stage-label">전송</div>
+            </div>
+        </div>
+    </div>
+
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+    <script>
+        let scene, camera, renderer;
+        let edgeServer, satellite;
+        let rawDataParticles = [], processedPackets = [];
+        let processingZones = [];
+        let stats = { processed: 0, transmitted: 0, speed: 0 };
+        let lastSpeedUpdate = Date.now();
+        let speedCounter = 0;
+
+        const zoneConfig = [
+            { name: 'Collection', color: 0xff6ec7, y: -8, icon: '📡' },
+            { name: 'Preprocessing', color: 0xc76eff, y: -4, icon: '⚙️' },
+            { name: 'Compression', color: 0x6ec7ff, y: 0, icon: '🗜️' },
+            { name: 'Packetization', color: 0x6effc7, y: 4, icon: '📦' },
+            { name: 'Transmission', color: 0xffc76e, y: 8, icon: '🛰️' }
+        ];
+
+        function init() {
+            scene = new THREE.Scene();
+            scene.fog = new THREE.FogExp2(0x1a0a28, 0.003);
+
+            camera = new THREE.PerspectiveCamera(60, window.innerWidth / window.innerHeight, 0.1, 1000);
+            camera.position.set(25, 10, 25);
+            camera.lookAt(0, 0, 0);
+
+            renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
+            renderer.setSize(window.innerWidth, window.innerHeight);
+            renderer.setClearColor(0x1a0a28);
+            document.getElementById('container').appendChild(renderer.domElement);
+
+            // Lighting
+            const ambientLight = new THREE.AmbientLight(0x404040, 0.5);
+            scene.add(ambientLight);
+
+            zoneConfig.forEach(zone => {
+                const light = new THREE.PointLight(zone.color, 1, 20);
+                light.position.set(0, zone.y, 0);
+                scene.add(light);
+            });
+
+            // Create edge server
+            createEdgeServer();
+
+            // Create processing zones
+            createProcessingZones();
+
+            // Create satellite
+            createSatellite();
+
+            // Create data flow
+            createStars();
+
+            window.addEventListener('resize', onWindowResize, false);
+
+            animate();
+        }
+
+        function createEdgeServer() {
+            const serverGroup = new THREE.Group();
+
+            // Server rack
+            const rackGeometry = new THREE.BoxGeometry(4, 12, 3);
+            const rackMaterial = new THREE.MeshPhongMaterial({
+                color: 0x333333,
+                shininess: 80,
+                emissive: 0x111111
+            });
+            const rack = new THREE.Mesh(rackGeometry, rackMaterial);
+            serverGroup.add(rack);
+
+            // Server panels
+            for (let i = 0; i < 5; i++) {
+                const panelGeometry = new THREE.BoxGeometry(3.8, 2, 0.1);
+                const panelMaterial = new THREE.MeshPhongMaterial({
+                    color: 0x444444,
+                    emissive: 0xff6ec7,
+                    emissiveIntensity: 0.3
+                });
+                const panel = new THREE.Mesh(panelGeometry, panelMaterial);
+                panel.position.set(0, -4 + i * 2.5, 1.55);
+                serverGroup.add(panel);
+
+                // LED indicators
+                for (let j = 0; j < 3; j++) {
+                    const ledGeometry = new THREE.SphereGeometry(0.1, 16, 16);
+                    const ledMaterial = new THREE.MeshBasicMaterial({
+                        color: j === 0 ? 0x00ff00 : j === 1 ? 0xff6ec7 : 0x0088ff,
+                        emissive: j === 0 ? 0x00ff00 : j === 1 ? 0xff6ec7 : 0x0088ff
+                    });
+                    const led = new THREE.Mesh(ledGeometry, ledMaterial);
+                    led.position.set(-1.5 + j * 0.3, -4 + i * 2.5, 1.6);
+                    serverGroup.add(led);
+                }
+            }
+
+            serverGroup.position.set(-10, 0, 0);
+            scene.add(serverGroup);
+            edgeServer = serverGroup;
+        }
+
+        function createProcessingZones() {
+            zoneConfig.forEach((config, index) => {
+                // Zone cylinder
+                const zoneGeometry = new THREE.CylinderGeometry(3, 3, 2, 32);
+                const zoneMaterial = new THREE.MeshPhongMaterial({
+                    color: config.color,
+                    transparent: true,
+                    opacity: 0.3,
+                    emissive: config.color,
+                    emissiveIntensity: 0.5,
+                    shininess: 100
+                });
+                const zone = new THREE.Mesh(zoneGeometry, zoneMaterial);
+                zone.position.set(0, config.y, 0);
+                scene.add(zone);
+
+                // Zone ring
+                const ringGeometry = new THREE.TorusGeometry(3, 0.1, 16, 100);
+                const ringMaterial = new THREE.MeshBasicMaterial({
+                    color: config.color,
+                    emissive: config.color,
+                    emissiveIntensity: 0.8
+                });
+                const ring = new THREE.Mesh(ringGeometry, ringMaterial);
+                ring.rotation.x = Math.PI / 2;
+                zone.add(ring);
+
+                processingZones.push({
+                    mesh: zone,
+                    ring: ring,
+                    name: config.name,
+                    color: config.color
+                });
+            });
+        }
+
+        function createSatellite() {
+            const satelliteGroup = new THREE.Group();
+
+            // Main body
+            const bodyGeometry = new THREE.BoxGeometry(3, 1.5, 4);
+            const bodyMaterial = new THREE.MeshPhongMaterial({
+                color: 0x888888,
+                emissive: 0x444444,
+                shininess: 100
+            });
+            const body = new THREE.Mesh(bodyGeometry, bodyMaterial);
+            satelliteGroup.add(body);
+
+            // Solar panels
+            const panelGeometry = new THREE.BoxGeometry(6, 0.1, 2.5);
+            const panelMaterial = new THREE.MeshPhongMaterial({
+                color: 0x0066cc,
+                emissive: 0x003366,
+                shininess: 80
+            });
+            const panel1 = new THREE.Mesh(panelGeometry, panelMaterial);
+            panel1.position.set(4, 0, 0);
+            const panel2 = new THREE.Mesh(panelGeometry, panelMaterial);
+            panel2.position.set(-4, 0, 0);
+            satelliteGroup.add(panel1);
+            satelliteGroup.add(panel2);
+
+            // Antenna
+            const antennaGeometry = new THREE.CylinderGeometry(0.1, 0.1, 2, 16);
+            const antennaMaterial = new THREE.MeshPhongMaterial({
+                color: 0xcccccc,
+                shininess: 100
+            });
+            const antenna = new THREE.Mesh(antennaGeometry, antennaMaterial);
+            antenna.position.set(0, -1.5, 0);
+            satelliteGroup.add(antenna);
+
+            // Antenna dish
+            const dishGeometry = new THREE.CylinderGeometry(1, 0.5, 0.5, 32);
+            const dishMaterial = new THREE.MeshPhongMaterial({
+                color: 0xaaaaaa,
+                shininess: 100
+            });
+            const dish = new THREE.Mesh(dishGeometry, dishMaterial);
+            dish.position.set(0, -2.5, 0);
+            satelliteGroup.add(dish);
+
+            satelliteGroup.position.set(15, 20, 0);
+            scene.add(satelliteGroup);
+            satellite = satelliteGroup;
+        }
+
+        function createStars() {
+            const starsGeometry = new THREE.BufferGeometry();
+            const starsMaterial = new THREE.PointsMaterial({
+                color: 0xffffff,
+                size: 0.5,
+                transparent: true,
+                opacity: 0.6
+            });
+
+            const starsVertices = [];
+            for (let i = 0; i < 800; i++) {
+                const x = (Math.random() - 0.5) * 200;
+                const y = (Math.random() - 0.5) * 200;
+                const z = (Math.random() - 0.5) * 200;
+                starsVertices.push(x, y, z);
+            }
+
+            starsGeometry.setAttribute('position', new THREE.Float32BufferAttribute(starsVertices, 3));
+            const stars = new THREE.Points(starsGeometry, starsMaterial);
+            scene.add(stars);
+        }
+
+        function emitRawData() {
+            const particleGeometry = new THREE.SphereGeometry(0.2, 16, 16);
+            const particleMaterial = new THREE.MeshBasicMaterial({
+                color: 0xff6ec7,
+                transparent: true,
+                opacity: 1
+            });
+            const particle = new THREE.Mesh(particleGeometry, particleMaterial);
+
+            particle.position.set(-10, -10, 0);
+            scene.add(particle);
+
+            rawDataParticles.push({
+                mesh: particle,
+                zoneIndex: 0,
+                progress: 0,
+                processTime: 0
+            });
+        }
+
+        function updateRawDataParticles() {
+            for (let i = rawDataParticles.length - 1; i >= 0; i--) {
+                const particle = rawDataParticles[i];
+
+                if (particle.zoneIndex < processingZones.length) {
+                    const zone = processingZones[particle.zoneIndex];
+                    const targetY = zone.mesh.position.y;
+
+                    // Move to zone
+                    particle.mesh.position.y += (targetY - particle.mesh.position.y) * 0.05;
+                    particle.mesh.position.x += (0 - particle.mesh.position.x) * 0.03;
+
+                    // Change color based on zone
+                    particle.mesh.material.color.setHex(zone.color);
+
+                    // Rotate while processing
+                    particle.mesh.rotation.y += 0.1;
+                    particle.mesh.rotation.x += 0.05;
+
+                    // Check if reached zone
+                    if (Math.abs(particle.mesh.position.y - targetY) < 0.5) {
+                        particle.processTime++;
+                        if (particle.processTime > 30) {
+                            particle.zoneIndex++;
+                            particle.processTime = 0;
+
+                            if (particle.zoneIndex === 4) {
+                                stats.processed++;
+                            }
+                        }
+                    }
+                } else {
+                    // Move to satellite
+                    particle.mesh.position.x += (satellite.position.x - particle.mesh.position.x) * 0.05;
+                    particle.mesh.position.y += (satellite.position.y - particle.mesh.position.y) * 0.05;
+                    particle.mesh.position.z += (satellite.position.z - particle.mesh.position.z) * 0.05;
+
+                    const distance = particle.mesh.position.distanceTo(satellite.position);
+                    if (distance < 2) {
+                        scene.remove(particle.mesh);
+                        rawDataParticles.splice(i, 1);
+                        stats.transmitted++;
+                        speedCounter++;
+
+                        // Create transmission beam
+                        createTransmissionBeam();
+                    }
+                }
+            }
+        }
+
+        function createTransmissionBeam() {
+            const beamGeometry = new THREE.CylinderGeometry(0.1, 0.3, 2, 16);
+            const beamMaterial = new THREE.MeshBasicMaterial({
+                color: 0x00ffff,
+                transparent: true,
+                opacity: 0.8,
+                emissive: 0x00ffff
+            });
+            const beam = new THREE.Mesh(beamGeometry, beamMaterial);
+            beam.position.copy(satellite.position);
+            beam.position.y -= 2;
+            scene.add(beam);
+
+            setTimeout(() => scene.remove(beam), 200);
+        }
+
+        function updateStats() {
+            const now = Date.now();
+            if (now - lastSpeedUpdate >= 1000) {
+                stats.speed = speedCounter;
+                document.getElementById('speed').textContent = `${stats.speed}/s`;
+                speedCounter = 0;
+                lastSpeedUpdate = now;
+            }
+
+            document.getElementById('processed').textContent = stats.processed;
+            document.getElementById('transmitted').textContent = stats.transmitted;
+        }
+
+        function animate() {
+            requestAnimationFrame(animate);
+
+            const time = Date.now() * 0.001;
+
+            // Emit new data
+            if (Math.random() < 0.1) {
+                emitRawData();
+            }
+
+            // Animate processing zones
+            processingZones.forEach((zone, index) => {
+                zone.mesh.rotation.y += 0.01;
+                zone.ring.rotation.z += 0.02;
+
+                const pulse = Math.sin(time * 2 + index) * 0.3 + 0.5;
+                zone.mesh.material.emissiveIntensity = pulse;
+            });
+
+            // Rotate satellite
+            if (satellite) {
+                satellite.rotation.y += 0.01;
+                satellite.position.y = 20 + Math.sin(time) * 0.5;
+            }
+
+            // Update particles
+            updateRawDataParticles();
+
+            // Update stats
+            updateStats();
+
+            // Camera orbit
+            camera.position.x = 25 * Math.cos(time * 0.1);
+            camera.position.z = 25 * Math.sin(time * 0.1);
+            camera.lookAt(0, 0, 0);
+
+            renderer.render(scene, camera);
+        }
+
+        function onWindowResize() {
+            camera.aspect = window.innerWidth / window.innerHeight;
+            camera.updateProjectionMatrix();
+            renderer.setSize(window.innerWidth, window.innerHeight);
+        }
+
+        init();
+    </script>
+</body>
+</html>

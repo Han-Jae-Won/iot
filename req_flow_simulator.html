@@ -1,0 +1,262 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Smart Ship Platform Flow Simulator</title>
+    <style>
+        body { margin: 0; overflow: hidden; font-family: 'Consolas', monospace; background-color: #000; }
+        #overlay {
+            position: absolute;
+            top: 20px;
+            left: 20px;
+            color: #00ffcc;
+            background: rgba(0, 5, 15, 0.9);
+            padding: 20px;
+            border: 1px solid #00ffcc;
+            pointer-events: none;
+            width: 350px;
+            box-shadow: 0 0 15px rgba(0, 255, 204, 0.2);
+        }
+        .step { margin-bottom: 10px; opacity: 0.4; transition: all 0.3s; font-size: 12px; }
+        .step.active { opacity: 1; transform: translateX(10px); color: #fff; }
+        .label-box { display: inline-block; width: 80px; font-weight: bold; color: #00ffcc; }
+        #counter-container {
+            margin-top: 20px;
+            border-top: 1px solid #00ffcc;
+            padding-top: 10px;
+            font-size: 18px;
+            display: flex;
+            justify-content: space-between;
+        }
+        .header { font-size: 16px; margin-bottom: 15px; border-bottom: 2px solid #00ffcc; padding-bottom: 5px; }
+    </style>
+    <script type="importmap">
+        {
+            "imports": {
+                "three": "https://unpkg.com/three@0.160.0/build/three.module.js",
+                "three/addons/": "https://unpkg.com/three@0.160.0/examples/jsm/"
+            }
+        }
+    </script>
+</head>
+<body>
+    <div id="overlay">
+        <div class="header">SYSTEM ARCHITECTURE FLOW</div>
+        <div id="s1" class="step"><span class="label-box">ON-BOARD</span> | 센서 데이터 수집/수신</div>
+        <div id="s2" class="step"><span class="label-box">NETWORK</span> | 위성 인터페이스 전송</div>
+        <div id="s3" class="step"><span class="label-box">PLATFORM</span> | 계층형 MSA 스택 처리</div>
+        <div id="s4" class="step"><span class="label-box">DATA LAKE</span> | 분석 데이터 영구 적재</div>
+        
+        <div id="counter-container">
+            <span>PROCESSED:</span>
+            <span id="count">0000</span>
+        </div>
+    </div>
+
+    <script type="module">
+        import * as THREE from 'three';
+        import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+
+        // --- Configuration ---
+        const FLOW_SPEED = 0.008;
+        const SHIP_POS = new THREE.Vector3(-120, 0, 40);
+        const SAT_POS = new THREE.Vector3(0, 150, 0);
+        const LAND_POS = new THREE.Vector3(120, 0, -40);
+
+        // --- Scene Setup ---
+        const scene = new THREE.Scene();
+        scene.background = new THREE.Color(0x000205);
+        
+        const camera = new THREE.PerspectiveCamera(45, window.innerWidth / window.innerHeight, 1, 2000);
+        camera.position.set(-180, 180, 250);
+
+        const renderer = new THREE.WebGLRenderer({ antialias: true });
+        renderer.setSize(window.innerWidth, window.innerHeight);
+        renderer.setPixelRatio(window.devicePixelRatio);
+        document.body.appendChild(renderer.domElement);
+
+        const controls = new OrbitControls(camera, renderer.domElement);
+        controls.enableDamping = true;
+
+        // --- Lighting ---
+        scene.add(new THREE.AmbientLight(0x222244, 1));
+        const spot = new THREE.SpotLight(0x00ffff, 2);
+        spot.position.set(0, 300, 100);
+        scene.add(spot);
+
+        // --- Helper: Grid Sea ---
+        const grid = new THREE.GridHelper(1000, 40, 0x002233, 0x001122);
+        scene.add(grid);
+
+        // --- Ship (On-board) ---
+        const ship = new THREE.Group();
+        const hull = new THREE.Mesh(new THREE.BoxGeometry(50, 10, 20), new THREE.MeshPhongMaterial({color: 0x111111, wireframe: false}));
+        hull.position.y = 5;
+        ship.add(hull);
+        
+        // Sensor nodes
+        const sensorNodes = [];
+        for(let i=0; i<3; i++) {
+            const node = new THREE.Mesh(new THREE.SphereGeometry(2, 16, 16), new THREE.MeshBasicMaterial({color: 0x00ffcc}));
+            node.position.set(10 - i*10, 12, 0);
+            ship.add(node);
+            sensorNodes.push(node);
+        }
+        ship.position.copy(SHIP_POS);
+        scene.add(ship);
+
+        // --- Platform Stack (On-shore) ---
+        const platform = new THREE.Group();
+        const layers = ["HW", "K8s", "Web", "SaaS"];
+        const layerMeshes = [];
+        layers.forEach((name, i) => {
+            const layer = new THREE.Mesh(
+                new THREE.BoxGeometry(60, 2, 60),
+                new THREE.MeshPhongMaterial({ color: 0x004466, transparent: true, opacity: 0.3 + i*0.2, side: THREE.DoubleSide })
+            );
+            layer.position.y = 10 + i * 20;
+            platform.add(layer);
+            layerMeshes.push(layer);
+        });
+        
+        // Data Lake
+        const lake = new THREE.Mesh(
+            new THREE.CylinderGeometry(40, 40, 5, 32),
+            new THREE.MeshPhongMaterial({ color: 0x00ffff, emissive: 0x004444, transparent: true, opacity: 0.6 })
+        );
+        lake.position.y = -2;
+        platform.add(lake);
+
+        platform.position.copy(LAND_POS);
+        scene.add(platform);
+
+        // --- Satellite ---
+        const sat = new THREE.Group();
+        const satCore = new THREE.Mesh(new THREE.IcosahedronGeometry(6, 0), new THREE.MeshPhongMaterial({color: 0x888888}));
+        sat.add(satCore);
+        const panel1 = new THREE.Mesh(new THREE.BoxGeometry(30, 0.2, 10), new THREE.MeshPhongMaterial({color: 0x003366}));
+        panel1.position.x = 20;
+        sat.add(panel1);
+        const panel2 = panel1.clone();
+        panel2.position.x = -20;
+        sat.add(panel2);
+        sat.position.copy(SAT_POS);
+        scene.add(sat);
+
+        // --- Data Flow Particles ---
+        const packets = [];
+        let totalProcessed = 0;
+        const countEl = document.getElementById('count');
+        const steps = [document.getElementById('s1'), document.getElementById('s2'), document.getElementById('s3'), document.getElementById('s4')];
+
+        function createPacket() {
+            const p = new THREE.Group();
+            const core = new THREE.Mesh(new THREE.SphereGeometry(1.5, 8, 8), new THREE.MeshBasicMaterial({color: 0x00ffcc}));
+            p.add(core);
+            const light = new THREE.PointLight(0x00ffcc, 10, 20);
+            p.add(light);
+
+            p.userData = {
+                phase: 0, // 0:Ship->Sat, 1:Sat->PlatformTop, 2:PlatformDown, 3:ToLake
+                progress: 0,
+                start: SHIP_POS.clone().add(new THREE.Vector3(0, 15, 0)),
+                mid: SAT_POS.clone(),
+                stackTop: LAND_POS.clone().add(new THREE.Vector3(0, 80, 0)),
+                stackBottom: LAND_POS.clone().add(new THREE.Vector3(0, 5, 0))
+            };
+            
+            scene.add(p);
+            packets.push(p);
+            activateUI(0);
+        }
+
+        function activateUI(index) {
+            steps.forEach((s, i) => i === index ? s.classList.add('active') : s.classList.remove('active'));
+        }
+
+        // --- Animation Loop ---
+        let lastSpawn = 0;
+        function animate(time) {
+            requestAnimationFrame(animate);
+
+            // 1. Ship swaying
+            ship.position.y = Math.sin(time * 0.001) * 2;
+            ship.rotation.z = Math.cos(time * 0.001) * 0.02;
+            
+            // 2. Sensor Pulsing
+            sensorNodes.forEach((n, i) => {
+                const s = 1 + Math.sin(time * 0.005 + i) * 0.3;
+                n.scale.set(s, s, s);
+            });
+
+            // 3. Satellite rotation
+            sat.rotation.y += 0.005;
+
+            // 4. Packet Spawning
+            if (time - lastSpawn > 1500) {
+                createPacket();
+                lastSpawn = time;
+            }
+
+            // 5. Packet Motion
+            for (let i = packets.length - 1; i >= 0; i--) {
+                const p = packets[i];
+                const ud = p.userData;
+                ud.progress += FLOW_SPEED;
+
+                if (ud.phase === 0) { // Ship to Satellite
+                    p.position.lerpVectors(ud.start, ud.mid, ud.progress);
+                    if (ud.progress >= 1) {
+                        ud.phase = 1; ud.progress = 0;
+                        activateUI(1);
+                    }
+                } else if (ud.phase === 1) { // Satellite to Platform Top
+                    p.position.lerpVectors(ud.mid, ud.stackTop, ud.progress);
+                    if (ud.progress >= 1) {
+                        ud.phase = 2; ud.progress = 0;
+                        activateUI(2);
+                    }
+                } else if (ud.phase === 2) { // Dropping through layers
+                    p.position.lerpVectors(ud.stackTop, ud.stackBottom, ud.progress);
+                    // Layer highlight logic
+                    const currentLayer = Math.floor(ud.progress * 4);
+                    layerMeshes.forEach((m, li) => {
+                        if (3-li === currentLayer) m.material.opacity = 0.9;
+                        else m.material.opacity = 0.3 + li*0.2;
+                    });
+
+                    if (ud.progress >= 1) {
+                        ud.phase = 3; ud.progress = 0;
+                        activateUI(3);
+                    }
+                } else { // Into Lake
+                    p.scale.multiplyScalar(0.95);
+                    p.position.y -= 0.5;
+                    if (p.scale.x < 0.1) {
+                        scene.remove(p);
+                        packets.splice(i, 1);
+                        totalProcessed++;
+                        countEl.innerText = totalProcessed.toString().padStart(4, '0');
+                        
+                        // Lake splash effect
+                        lake.scale.set(1.1, 1.1, 1.1);
+                        setTimeout(() => lake.scale.set(1, 1, 1), 100);
+                    }
+                }
+            }
+
+            controls.update();
+            renderer.render(scene, camera);
+        }
+
+        window.addEventListener('resize', () => {
+            camera.aspect = window.innerWidth / window.innerHeight;
+            camera.updateProjectionMatrix();
+            renderer.setSize(window.innerWidth, window.innerHeight);
+        });
+
+        animate(0);
+    </script>
+</body>
+</html>
